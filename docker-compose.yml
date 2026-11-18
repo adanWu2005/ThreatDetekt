@@ -1,0 +1,96 @@
+name: threatdetekt
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6380:6379"  # 6379 is often taken by a local Redis
+    networks: [soc_internal]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Real exposed target. Bound to loopback only; every request is logged as JSON.
+  # Attack it yourself: curl "http://localhost:8080/?id=1'%20OR%201=1--"
+  honeypot:
+    build: ./docker/honeypot-nginx
+    container_name: soc-honeypot
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - honeypot_logs:/var/log/nginx/honeypot
+    read_only: true
+    tmpfs:
+      - /run
+      - /var/cache/nginx
+      - /tmp
+    labels:
+      soc.watch: "true"        # the ingestor streams this container's Docker events
+      soc.isolatable: "true"   # containment may disconnect it, after human approval
+    networks: [honeypot_net]
+
+  api:
+    build: ./apps/api
+    env_file: .env
+    environment:
+      # Inside compose, Redis is the sibling container, whatever .env says.
+      REDIS_URL: redis://redis:6379/0
+      HONEYPOT_URL: http://honeypot:80  # target of the web UI's live attack trigger bar
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      # The containment service must be able to disconnect networks, so this is the one place the
+      # socket is usable for writes. Execution is gated by HITL approval + the soc.isolatable label.
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:-0}"  # Docker Desktop exposes the socket to root's group; on Linux use `getent group docker`
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks: [soc_internal, honeypot_net]  # honeypot_net: reach the honeypot for the trigger bar
+
+  telemetry-ingestor:
+    profiles: ["phase3"]
+    build: ./apps/telemetry-ingestor
+    env_file: .env
+    environment:
+      API_BASE_URL: http://api:8000
+    volumes:
+      # Read-only: the ingestor only reads container logs and the event stream.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    group_add:
+      - "${DOCKER_GID:-0}"
+    depends_on:
+      - api
+    networks: [soc_internal]
+
+  # SOC War Room UI (PRD 3.5). Same-origin: nginx serves the static bundle and proxies /api to the API.
+  web:
+    profiles: ["phase4"]
+    build:
+      context: ./apps/web
+      args:
+        # Public Supabase values only (compose reads them from the root .env).
+        SUPABASE_URL: ${SUPABASE_URL:?SUPABASE_URL is required to build the web UI}
+        SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:?SUPABASE_ANON_KEY is required to build the web UI}
+        # Optional PUBLIC read-only demo login shown on the sign-in page (use a SECURITY_AUDITOR account).
+        DEMO_LOGIN_EMAIL: ${DEMO_LOGIN_EMAIL:-}
+        DEMO_LOGIN_PASSWORD: ${DEMO_LOGIN_PASSWORD:-}
+        # Optional "Generate a demo login" button + Cloudflare Turnstile's PUBLIC site key.
+        DEMO_SIGNUP_ENABLED: ${DEMO_SIGNUP_ENABLED:-}
+        TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      - api
+    networks: [soc_internal]
+
+networks:
+  soc_internal:
+  honeypot_net:
+
+volumes:
+  honeypot_logs:

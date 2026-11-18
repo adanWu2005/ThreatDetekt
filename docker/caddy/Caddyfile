@@ -1,0 +1,31 @@
+# TLS front door. DOMAIN must resolve to this host (ports 80/443 open); Caddy obtains and renews
+# the Let's Encrypt certificate by itself. For a local rehearsal use DOMAIN=localhost (Caddy's
+# internal CA; your browser will warn).
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# The telemetry ingestor posts to the API over the internal network; the signed ingest webhook
+	# is never exposed to the internet.
+	@ingest path /api/v1/ingest /api/v1/ingest/*
+	respond @ingest 404
+
+	request_body {
+		max_size 1MB
+	}
+
+	reverse_proxy web:8080 {
+		# The real visitor address, for the API's rate limit on the public demo-login endpoint. header_up
+		# replaces any X-Real-IP the client sent, so it cannot be spoofed past this point.
+		header_up X-Real-IP {remote_host}
+		flush_interval -1   # Server-Sent Events (agent trace) must not be buffered
+	}
+}

@@ -1,0 +1,127 @@
+# Production overlay. Use it WITH the base file and both profiles:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+#     --profile phase3 --profile phase4 up -d --build
+#
+# What it changes versus the dev stack (see DEPLOY.md):
+#   * Caddy terminates TLS (automatic Let's Encrypt) and is the ONLY thing listening publicly.
+#   * api / web / redis publish no host ports; the signed ingest webhook is not reachable from outside.
+#   * Nothing mounts /var/run/docker.sock except two tiny allowlist proxies (docker/socket-proxy):
+#     the API can only inspect containers and connect/disconnect networks, the ingestor can only read.
+#   * Containers are non-root, read-only filesystems, no capabilities, no-new-privileges, auto-restart.
+#
+# Requires Docker Compose >= 2.24 (uses !reset / !override).
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN (the public hostname that points at this server) is required}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL (Let's Encrypt contact) is required}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data      # certificates: keep this volume or you will hit Let's Encrypt rate limits
+      - caddy_config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [web]
+    networks: [soc_internal]
+
+  # Docker API allowlist proxies (the only holders of the socket).
+  docker-contain:
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    <<: *hardened
+    volumes:
+      - ./docker/socket-proxy/contain.conf:/etc/nginx/nginx.conf:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add: ["${DOCKER_GID:-0}"]
+    networks: [docker_contain]
+
+  docker-ro:
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    <<: *hardened
+    volumes:
+      - ./docker/socket-proxy/readonly.conf:/etc/nginx/nginx.conf:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add: ["${DOCKER_GID:-0}"]
+    networks: [docker_ro]
+
+  redis:
+    restart: unless-stopped
+    ports: !reset []
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]   # the image entrypoint drops from root to the redis user
+    security_opt: ["no-new-privileges:true"]
+
+  api:
+    <<: *hardened
+    ports: !reset []
+    volumes: !reset []
+    group_add: !reset []
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      HONEYPOT_URL: http://honeypot:80
+      DOCKER_HOST: tcp://docker-contain:2375
+      CORS_ORIGINS: https://${DOMAIN:?DOMAIN is required}
+    depends_on:
+      redis:
+        condition: service_healthy
+      docker-contain:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [soc_internal, honeypot_net, docker_contain]
+
+  telemetry-ingestor:
+    <<: *hardened
+    volumes: !reset []
+    group_add: !reset []
+    environment:
+      API_BASE_URL: http://api:8000
+      DOCKER_HOST: tcp://docker-ro:2375
+    depends_on:
+      api:
+        condition: service_healthy
+      docker-ro:
+        condition: service_started
+    networks: [soc_internal, docker_ro]
+
+  web:
+    <<: *hardened
+    ports: !reset []
+
+  # The honeypot is a deliberate bait. It stays on loopback unless you opt in with HONEYPOT_BIND=0.0.0.0
+  # (then real internet attackers show up as real public source IPs). It never shares a network with
+  # the API's secrets, Redis, or the Docker proxies except honeypot_net, which only the API joins.
+  honeypot:
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    ports: !override
+      - "${HONEYPOT_BIND:-127.0.0.1}:${HONEYPOT_PORT:-8080}:80"
+
+networks:
+  docker_contain:
+    internal: true   # no internet, no other services: just api <-> its proxy
+  docker_ro:
+    internal: true
+
+volumes:
+  caddy_data:
+  caddy_config:
