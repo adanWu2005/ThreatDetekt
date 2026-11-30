@@ -12,6 +12,8 @@
     "check:secrets": "node scripts/check-bundle-secrets.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
     "@supabase/supabase-js": "^2.45.0",
     "@xyflow/react": "^12.3.0",
     "dompurify": "^3.1.7",

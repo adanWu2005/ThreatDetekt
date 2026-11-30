@@ -3,10 +3,11 @@ import { canAct, useMe } from "../auth/AuthProvider";
 import { SeverityBadge, StatusBadge } from "../components/Badges";
 import { AgentTrace } from "../components/AgentTrace";
 import { ContainmentConsole } from "../components/ContainmentConsole";
+import { DecisionPanel } from "../components/DecisionPanel";
 import { KillChainGraph } from "../components/KillChainGraph";
 import { LogViewer } from "../components/LogViewer";
 import { api } from "../lib/api";
-import { formatPercent, timeAgo } from "../lib/format";
+import { timeAgo } from "../lib/format";
 import { Mono, SafeMarkdown } from "../lib/safe";
 import { usePolling } from "../lib/usePolling";
 import { useInvestigation } from "../lib/useInvestigation";
@@ -56,32 +57,31 @@ export function IncidentView({ incidentId, autoInvestigate }: { incidentId: stri
   if (incident.error !== null && detail === null) {
     return (
       <div className="space-y-3">
-        <a href="#/" className="link text-sm">← Back to the queue</a>
+        <a href="#/" className="link-action">← Back to the queue</a>
         <p role="alert" className="text-sev-critical">{incident.error}</p>
       </div>
     );
   }
-  if (detail === null) return <div className="h-40 animate-pulse rounded-lg bg-ink-900" />;
+  if (detail === null) return <div className="skeleton h-40" />;
 
   return (
-    <div className="space-y-8">
-      <a href="#/" className="link text-sm">← Back to the queue</a>
-
-      <header className="card p-6">
-        <div className="flex flex-wrap items-center gap-3">
+    <div className="space-y-5">
+      <header>
+        <a href="#/" className="link-action">← Back to the queue</a>
+        <h1 className="mt-1 text-2xl font-medium text-slate-100 [overflow-wrap:anywhere]">{detail.title}</h1>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
           <SeverityBadge severity={detail.severity} />
           <StatusBadge status={detail.status} />
-          <h1 className="min-w-0 flex-1 text-xl font-semibold text-slate-200">{detail.title}</h1>
           {mayAct && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
               {!confirmDelete ? (
                 <button type="button" onClick={() => setConfirmDelete(true)}
-                  className="btn hover:!border-sev-critical/60 hover:!text-sev-critical">
+                  className="btn hover:!border-sev-critical/70 hover:!text-sev-critical">
                   Delete incident
                 </button>
               ) : (
                 <>
-                  <span className="text-xs text-accent-300">Delete this incident?</span>
+                  <span className="text-sm text-sev-high">Delete this incident?</span>
                   <button type="button" onClick={() => void remove()} className="btn-danger">Delete</button>
                   <button type="button" onClick={() => setConfirmDelete(false)} className="btn">Cancel</button>
                 </>
@@ -89,43 +89,56 @@ export function IncidentView({ incidentId, autoInvestigate }: { incidentId: stri
             </div>
           )}
         </div>
-        <dl className="mt-6 grid grid-cols-2 gap-6 text-xs md:grid-cols-4">
-          <div><dt className="text-slate-500">Indicator ({detail.ioc_type})</dt><dd><Mono>{detail.primary_ioc}</Mono></dd></div>
-          <div><dt className="text-slate-500">Target asset</dt><dd><Mono>{detail.target_asset}</Mono></dd></div>
-          <div><dt className="text-slate-500">Opened</dt><dd>{timeAgo(detail.created_at)}</dd></div>
-          <div><dt className="text-slate-500">AI confidence</dt><dd>{detail.confidence_score === null ? "not assessed" : formatPercent(detail.confidence_score)}</dd></div>
+        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-white/[0.09] pt-4 sm:flex sm:flex-wrap sm:gap-x-10">
+          <div className="min-w-0"><dt className="label">Indicator ({detail.ioc_type})</dt><dd className="mt-1 text-slate-200"><Mono>{detail.primary_ioc}</Mono></dd></div>
+          <div className="min-w-0"><dt className="label">Target asset</dt><dd className="mt-1 text-slate-200"><Mono>{detail.target_asset}</Mono></dd></div>
+          <div><dt className="label">Opened</dt><dd className="mt-1 text-sm text-slate-200">{timeAgo(detail.created_at)}</dd></div>
         </dl>
-        {deleteError !== null && <p role="alert" className="mt-2 text-xs text-sev-critical"><Mono>{deleteError}</Mono></p>}
+        {deleteError !== null && <p role="alert" className="mt-2 text-sm text-sev-critical"><Mono>{deleteError}</Mono></p>}
       </header>
 
-      {detail.ai_executive_summary !== null && (
-        <section className="card p-6">
-          <h2 className="card-title">AI assessment</h2>
-          <SafeMarkdown text={detail.ai_executive_summary} className="mt-2 text-sm text-slate-200" />
-          {detail.ai_root_cause_analysis && (
-            <>
-              <h3 className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-400">Root cause</h3>
-              <SafeMarkdown text={detail.ai_root_cause_analysis} className="mt-1 text-sm text-slate-300" />
-            </>
-          )}
-          {detail.mitre_techniques.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {detail.mitre_techniques.map((t) => (
-                <a key={t.id} href={`https://attack.mitre.org/techniques/${t.id.replace(".", "/")}/`}
-                   target="_blank" rel="noopener noreferrer"
-                   className="rounded-md bg-ink-700 px-2.5 py-1 text-[11px] text-accent-300 ring-1 ring-inset ring-accent-500/30 transition hover:bg-accent-500/10">
-                  {t.id} · {t.name}
-                </a>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+      {/* In the page order the decision comes first (phones and tablets); on wide screens it moves to a
+          right-hand column that stays in view while the evidence scrolls. */}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="space-y-5 xl:sticky xl:top-5 xl:col-start-2 xl:row-start-1 xl:max-h-[calc(100vh-2.5rem)] xl:overflow-y-auto">
+          <DecisionPanel incident={detail} actions={actions.data} mayAct={mayAct}
+                         investigating={run.running || serverRunning} />
+          <ContainmentConsole actions={actions.data} canAct={mayAct} onChanged={refreshAll} />
+        </div>
 
-      <AgentTrace traces={traces.data} run={run} canInvestigate={mayAct} hasReport={detail.ai_executive_summary !== null}
-                  serverRunning={serverRunning} />
+        <div className="min-w-0 space-y-5 xl:col-start-1 xl:row-start-1">
+          {detail.ai_executive_summary !== null && (
+            <section className="card">
+              <header className="card-header"><h2 className="card-title">AI assessment</h2></header>
+              <div className="card-body">
+                <SafeMarkdown text={detail.ai_executive_summary} className="text-base text-slate-200" />
+                {detail.ai_root_cause_analysis && (
+                  <>
+                    <h3 className="mb-2 mt-5 text-sm font-medium text-slate-100">Root cause</h3>
+                    <SafeMarkdown text={detail.ai_root_cause_analysis} className="text-sm text-slate-300" />
+                  </>
+                )}
+                {detail.mitre_techniques.length > 0 && (
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    {detail.mitre_techniques.map((t) => (
+                      <a key={t.id} href={`https://attack.mitre.org/techniques/${t.id.replace(".", "/")}/`}
+                         target="_blank" rel="noopener noreferrer" className="btn-outline-accent !justify-start text-left">
+                        <span className="font-mono text-xs">{t.id}</span>
+                        <span>{t.name}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+          <AgentTrace traces={traces.data} run={run} canInvestigate={mayAct} hasReport={detail.ai_executive_summary !== null}
+                      serverRunning={serverRunning} />
+        </div>
+      </div>
+
+      {/* Full width: the graph needs the room to stay readable. */}
       <KillChainGraph incident={detail} logs={logs.data} actions={actions.data} />
-      <ContainmentConsole actions={actions.data} canAct={mayAct} onChanged={refreshAll} />
       <LogViewer logs={logs.data} />
     </div>
   );

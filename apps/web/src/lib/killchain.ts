@@ -4,15 +4,16 @@ import type { IncidentDetail, ResponseAction, SecurityLog } from "./types";
 export type NodeKind = "attacker" | "event" | "target" | "technique" | "action";
 
 export const KIND_STYLE: Record<NodeKind, { border: string; title: string }> = {
-  attacker: { border: "#F2545B", title: "Attacker" },
-  event: { border: "#FFB84D", title: "Event / vulnerability" },
-  target: { border: "#9AA5B1", title: "Target asset" },
-  technique: { border: "#C9A27A", title: "MITRE ATT&CK" },
-  action: { border: "#7FBF9A", title: "Containment" },
+  attacker: { border: "#ff7078", title: "Attacker" },
+  event: { border: "#ff9f43", title: "Event / vulnerability" },
+  target: { border: "#aeb9cc", title: "Target asset" },
+  technique: { border: "#b8a6f0", title: "MITRE ATT&CK" },
+  action: { border: "#5fd39a", title: "Containment" },
 };
 
-const COL = { attacker: 0, event: 290, target: 580, technique: 870, action: 1160 } as const;
-const ROW = 76;
+export const NODE_WIDTH = 190;
+const COL = { attacker: 0, event: 224, target: 448, technique: 672, action: 896 } as const;
+const ROW = 96;
 const MAX_EVENTS = 8;
 const MAX_ATTACKERS = 6;
 
@@ -35,7 +36,7 @@ function node(id: string, kind: NodeKind, label: string, detail: string | undefi
 
 const edge = (from: string, to: string): Edge => ({
   id: `${from}->${to}`, source: from, target: to, animated: false,
-  style: { stroke: "#4a4a4a", strokeWidth: 1.5 },
+  style: { stroke: "#46526a", strokeWidth: 1.5 },
 });
 
 function actionLabel(a: ResponseAction): { label: string; detail: string } {

@@ -31,3 +31,8 @@ Thumbs.db
 # markdown notes stay local; only READMEs are published
 *.md
 !README.md
+
+# local design tooling (installed skill, its lock file, before/after screenshots)
+.agents/
+.taste-skill/
+skills-lock.json

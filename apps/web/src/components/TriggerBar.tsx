@@ -73,33 +73,33 @@ export function TriggerBar() {
   };
 
   return (
-    <section className="card p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+    <section className="card">
+      <header className="card-header">
         <h2 className="card-title">Quick actions</h2>
-        <p className="text-[11px] text-slate-400">
-          Runs on live data
-        </p>
+        <p className="card-sub">Each one runs on live data.</p>
+      </header>
+      <div className="card-body">
+        <div className="flex flex-col gap-2">
+          {DEFS.map((d) => (
+            <button
+              key={d.key}
+              type="button"
+              title={d.hint}
+              disabled={running !== null}
+              onClick={() => void run(d)}
+              className="btn !justify-start text-left"
+            >
+              {running === d.key ? "Running…" : d.label}
+            </button>
+          ))}
+        </div>
+        {result !== null && (
+          <p role={result.kind === "error" ? "alert" : "status"}
+             className={`mt-3 text-sm ${result.kind === "error" ? "text-sev-critical" : "text-slate-300"}`}>
+            <Mono>{result.text}</Mono>
+          </p>
+        )}
       </div>
-      <div className="mt-5 flex flex-wrap gap-3">
-        {DEFS.map((d) => (
-          <button
-            key={d.key}
-            type="button"
-            title={d.hint}
-            disabled={running !== null}
-            onClick={() => void run(d)}
-            className="btn"
-          >
-            {running === d.key ? "Running…" : d.label}
-          </button>
-        ))}
-      </div>
-      {result !== null && (
-        <p role={result.kind === "error" ? "alert" : "status"}
-           className={`mt-4 text-xs ${result.kind === "error" ? "text-sev-critical" : "text-slate-300"}`}>
-          <Mono>{result.text}</Mono>
-        </p>
-      )}
     </section>
   );
 }

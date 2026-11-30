@@ -70,6 +70,7 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       proxy: { "/api": { target: apiTarget, changeOrigin: false } },
     },
-    build: { sourcemap: false },
+    // Fonts must stay same-origin files: the content security policy does not allow data: fonts.
+    build: { sourcemap: false, assetsInlineLimit: 0 },
   };
 });

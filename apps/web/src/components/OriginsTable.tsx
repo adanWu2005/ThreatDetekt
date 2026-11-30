@@ -10,28 +10,22 @@ export function OriginsTable({ origins }: { origins: DashboardStats["attacker_or
         <p className="card-sub">Addresses behind incidents. Country comes from AbuseIPDB / Feodo when known.</p>
       </header>
       {origins === undefined || origins.length === 0 ? (
-        <p className="px-6 py-6 text-sm text-slate-400">No attacker addresses yet.</p>
+        <p className="card-body text-sm text-slate-400">No attacker addresses yet.</p>
       ) : (
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-white/[0.06] text-[11px] uppercase tracking-wider text-slate-400">
-            <tr>
-              <th className="px-6 py-3 font-medium">Address</th>
-              <th className="py-3 font-medium">Country</th>
-              <th className="py-3 text-right font-medium">Events</th>
-              <th className="px-6 py-3 text-right font-medium">Last seen</th>
-            </tr>
-          </thead>
-          <tbody>
-            {origins.map((o) => (
-              <tr key={o.ip} className="border-b border-white/[0.04] last:border-b-0 even:bg-white/[0.02] hover:bg-accent-500/[0.06]">
-                <td className="px-6 py-3.5"><Mono>{o.ip}</Mono></td>
-                <td className="py-3.5">{o.country ?? <span className="text-slate-500">unknown</span>}</td>
-                <td className="py-3.5 text-right tabular-nums text-accent-300">{o.events}</td>
-                <td className="px-6 py-3.5 text-right text-slate-400">{timeAgo(o.last_seen)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul>
+          {origins.map((o) => (
+            <li key={o.ip} className="flex items-start justify-between gap-4 border-b border-white/[0.07] px-4 py-3 last:border-b-0 sm:px-5">
+              <div className="min-w-0">
+                <Mono className="text-slate-200">{o.ip}</Mono>
+                <p className="mt-0.5 text-xs text-slate-400">{o.country ?? "Country unknown"}</p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-sm tabular-nums text-slate-200">{o.events} {o.events === 1 ? "event" : "events"}</p>
+                <p className="mt-0.5 text-xs text-slate-400">Seen {timeAgo(o.last_seen)}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

@@ -74,5 +74,6 @@ export function CodeBlock({ text, className }: { text: string; className?: strin
 
 /** Inline attacker-controlled value (IP, URI fragment, username...). React escapes the child. */
 export function Mono({ children, className }: { children: string; className?: string }) {
-  return <code className={`font-mono text-xs break-all ${className ?? ""}`}>{children}</code>;
+  // Wraps between words when it can, and inside a long hostile string only when it must.
+  return <code className={`font-mono text-xs [overflow-wrap:anywhere] ${className ?? ""}`}>{children}</code>;
 }

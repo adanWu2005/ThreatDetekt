@@ -61,30 +61,39 @@ function Shell() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-10 border-b border-white/[0.06] bg-ink-950/85 backdrop-blur">
-        <div className="mx-auto flex max-w-[1400px] items-center gap-8 px-8 py-4">
-          <a href="#/" aria-label="ThreatDetekt home"><Brand /></a>
-          <nav aria-label="Primary" className="flex items-center gap-6 text-sm">
-            <a href="#/" aria-current={route.name === "dashboard" ? "page" : undefined}
-               className={`transition hover:text-accent-300 ${route.name === "dashboard" ? "text-slate-200" : "text-slate-400"}`}>Dashboard</a>
-            {route.name === "incident" && <span aria-current="page" className="text-slate-200">Incident</span>}
-          </nav>
-          <div className="ml-auto flex items-center gap-4 text-xs">
-            <span className="hidden text-slate-400 sm:inline">{state.me.email}</span>
-            <RoleBadge role={state.me.role} />
-            <button type="button" onClick={() => void signOut()} className="btn !px-3 !py-1.5">Sign out</button>
-          </div>
+    <div className="min-h-screen lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
+      {/* A button, not an #anchor: the URL hash is the router. */}
+      <button type="button" onClick={() => document.getElementById("content")?.focus()}
+        className="sr-only rounded-lg bg-accent-400 text-sm text-ink-950 focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-30 focus:px-4 focus:py-3">
+        Skip to content
+      </button>
+
+      {/* A side rail on wide screens; a wrapping top bar below that, so nothing can run off a phone. */}
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-white/[0.09] bg-ink-900 px-4 py-3 sm:px-6 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-6 lg:border-b-0 lg:border-r lg:px-4 lg:py-6">
+        <a href="#/" aria-label="ThreatDetekt home" className="flex min-h-[44px] items-center lg:px-3"><Brand /></a>
+        <nav aria-label="Primary" className="order-3 flex w-full gap-1 lg:order-none lg:flex-col">
+          <a href="#/" aria-current={route.name === "dashboard" ? "page" : undefined} className="nav-item">Dashboard</a>
+          {route.name === "incident" && (
+            <a href={`#/incident/${route.id}`} aria-current="page" className="nav-item">Incident</a>
+          )}
+        </nav>
+        <div className="ml-auto flex min-w-0 items-center gap-3 lg:ml-0 lg:mt-auto lg:flex-col lg:items-stretch lg:border-t lg:border-white/[0.09] lg:px-3 lg:pt-4">
+          <span className="hidden truncate text-xs text-slate-400 sm:block" title={state.me.email}>{state.me.email}</span>
+          <span><RoleBadge role={state.me.role} /></span>
+          <button type="button" onClick={() => void signOut()} className="btn shrink-0">Sign out</button>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[1400px] flex-1 px-8 py-10">
-        {route.name === "dashboard" && <Dashboard />}
-        {route.name === "incident" && <IncidentView key={route.id} incidentId={route.id} autoInvestigate={route.autoInvestigate} />}
-        {route.name === "invalid" && (
-          <p className="text-slate-400">Unknown page. <a href="#/" className="link">Back to the dashboard</a></p>
-        )}
-      </main>
-      <Footer />
+
+      <div className="flex min-w-0 flex-col lg:min-h-screen">
+        <main id="content" tabIndex={-1} className="w-full max-w-[1480px] flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">
+          {route.name === "dashboard" && <Dashboard />}
+          {route.name === "incident" && <IncidentView key={route.id} incidentId={route.id} autoInvestigate={route.autoInvestigate} />}
+          {route.name === "invalid" && (
+            <p className="text-slate-400">Unknown page. <a href="#/" className="link">Back to the dashboard</a></p>
+          )}
+        </main>
+        <Footer />
+      </div>
     </div>
   );
 }
